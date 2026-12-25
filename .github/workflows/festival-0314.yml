@@ -1,0 +1,35 @@
+name: Festival 0.3.14 Beta
+on:
+  push:
+    branches: [publish/festival-0314]
+permissions:
+  contents: write
+concurrency: festival-0314
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Conferir APK Festival
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=Redpoint-Classic-Festival.apk
+          cat festival/part-0{0..8} > "$apk"
+          echo "8efe375a382d69f8f0198d132cda85310ddd50ce542e293ddeafcccdbd6f51ab  $apk" | sha256sum --check -
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.redpointgames.cs16.preview' versionCode='75935483' versionName='0.3.14'" "$RUNNER_TEMP/badging.txt"
+      - name: Publicar como beta opcional
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create festival-0.3.14-beta Redpoint-Classic-Festival.apk \
+            --repo Gelinskijr/Redpoint-Resources --prerelease --latest=false \
+            --target 943ba6a7e2777e25345d7778ad425478b2e48c97 \
+            --title 'Redpoint Classic Festival 0.3.14 Beta' --notes-file festival.md
